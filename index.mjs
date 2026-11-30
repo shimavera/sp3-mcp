@@ -351,6 +351,10 @@ server.registerTool('criar_atividade',
       if (tipo_chave) body.task_type_key = tipo_chave
       if (title) body.title = title
       if (novo_tipo) {
+        const catalog = await api('GET', '/task-types')
+        if (!Array.isArray(catalog?.types) || !catalog.types.length) {
+          throw new Error('Catálogo indisponível. O tipo e a atividade não foram enviados.')
+        }
         body.title = novo_tipo
         body.allow_new_type = true
       }
