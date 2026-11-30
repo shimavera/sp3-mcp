@@ -317,9 +317,17 @@ server.registerTool('listar_membros',
 
 const RECORRENCIA_MAP = { mensal: 'monthly', semanal: 'weekly', quinzenal: 'biweekly' }
 
+async function loadTaskTypes() {
+  const catalog = await api('GET', '/task-types')
+  if (!Array.isArray(catalog?.types) || !catalog.types.length) {
+    throw new Error('Catálogo de tipos de tarefa indisponível.')
+  }
+  return catalog
+}
+
 server.registerTool('listar_tipos_tarefa',
   { title: 'Listar tipos de tarefa', description: 'Consulta o catálogo atual de tipos de tarefa do Controle SP3, com chave, nome e aliases. Consulte antes de criar atividade e reutilize a chave de um tipo equivalente.', inputSchema: {} },
-  async () => { try { return ok(await api('GET', '/task-types')) } catch (e) { return fail(e) } }
+  async () => { try { return ok(await loadTaskTypes()) } catch (e) { return fail(e) } }
 )
 
 server.registerTool('criar_atividade',
@@ -351,10 +359,7 @@ server.registerTool('criar_atividade',
       if (tipo_chave) body.task_type_key = tipo_chave
       if (title) body.title = title
       if (novo_tipo) {
-        const catalog = await api('GET', '/task-types')
-        if (!Array.isArray(catalog?.types) || !catalog.types.length) {
-          throw new Error('Catálogo indisponível. O tipo e a atividade não foram enviados.')
-        }
+        await loadTaskTypes()
         body.title = novo_tipo
         body.allow_new_type = true
       }
