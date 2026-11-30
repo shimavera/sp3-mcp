@@ -42,7 +42,8 @@ claude mcp add sp3 --env SP3_TOKEN=COLE_SEU_TOKEN_AQUI -- npx -y github:shimaver
 | `atividades` | Atividades de toda a agência |
 | `listar_clientes` | Clientes e projetos |
 | `criar_cliente_e_projeto` | Cria cliente mínimo e projeto inicial (sócio) |
-| `criar_atividade` | Cria atividade num projeto, com descrição opcional |
+| `listar_tipos_tarefa` | Lista chaves, nomes e aliases do catálogo de tarefas |
+| `criar_atividade` | Cria atividade classificada num projeto, com responsável e observações |
 | `concluir_atividade` | Marca como concluída |
 | `atualizar_status` | Muda o status |
 | `comentar_atividade` | Comenta / anexa evidência |
@@ -51,6 +52,13 @@ claude mcp add sp3 --env SP3_TOKEN=COLE_SEU_TOKEN_AQUI -- npx -y github:shimaver
 | `preparar_contrato` | Dados cadastrais e comerciais para contrato (sócio) |
 | `gerar_contrato` | Gera DOCX/PDF no Hermes (sócio) |
 | `enviar_contrato_clicksign` | Faz upload do PDF no SP3 e envia para Clicksign com retorno dos IDs e status (sócio) |
+
+## Registro de atividades
+
+1. Confira se já existe uma atividade para o mesmo trabalho.
+2. Consulte `listar_tipos_tarefa` e informe `tipo_chave` para reutilizar o tipo correspondente.
+3. Quando faltar uma categoria, envie `novo_tipo` com um nome curto e reutilizável. O sistema cadastra o tipo junto com a primeira atividade.
+4. Use `description` para escopo, quantidade, período, links e evidências. Informe o projeto e o responsável. Conclua após validar a entrega.
 
 ## Segurança
 

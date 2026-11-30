@@ -317,24 +317,47 @@ server.registerTool('listar_membros',
 
 const RECORRENCIA_MAP = { mensal: 'monthly', semanal: 'weekly', quinzenal: 'biweekly' }
 
+server.registerTool('listar_tipos_tarefa',
+  { title: 'Listar tipos de tarefa', description: 'Consulta o catálogo atual de tipos de tarefa do Controle SP3, com chave, nome e aliases. Consulte antes de criar atividade e reutilize a chave de um tipo equivalente.', inputSchema: {} },
+  async () => { try { return ok(await api('GET', '/task-types')) } catch (e) { return fail(e) } }
+)
+
 server.registerTool('criar_atividade',
   {
     title: 'Criar atividade',
-    description: 'Cria uma nova atividade num projeto, com descrição opcional. Use listar_clientes para o project_id. O responsável pode ser passado pelo nome (ex.: "João") — o sistema resolve no time. Para uma atividade RECORRENTE (repete sozinha), passe "recorrencia" (mensal/semanal/quinzenal); em mensal, informe "dia_do_mes" (ex.: 20). O sistema recria a próxima ocorrência automaticamente conforme cada uma é concluída.',
+    description: 'Cria atividade classificada no Controle SP3. Consulte listar_tipos_tarefa e use tipo_chave. Se nenhum tipo cobrir o trabalho, use novo_tipo com nome curto e reutilizável. Cliente, período, entregas e evidências vão em description. Use listar_clientes para o projeto e informe o responsável. Recorrência é opcional. Para mensal, informe dia_do_mes.',
     inputSchema: {
       project_id: z.string().describe('ID do projeto (de listar_clientes)'),
-      title: z.string().describe('Título da atividade'),
-      description: z.string().max(4000).optional().describe('Descrição da atividade. Use para contexto, links, briefing e próximos passos.'),
-      responsavel: z.string().optional().describe('Nome do responsável (parcial, ex.: "João"). Resolvido no time. Use listar_membros se houver dúvida.'),
+      tipo_chave: z.string().trim().min(2).max(80).optional().describe('Chave do tipo existente retornada por listar_tipos_tarefa.'),
+      novo_tipo: z.string().trim().min(2).max(80).optional().describe('Nome de uma categoria reutilizável ausente do catálogo. Cadastra o tipo junto com a primeira atividade.'),
+      title: z.string().trim().min(1).optional().describe('Campo de compatibilidade para títulos reconhecidos. Prefira tipo_chave.'),
+      description: z.string().trim().max(4000).optional().describe('Observações. Use para contexto, entregas, links e validações.'),
+      responsavel: z.string().trim().min(1).describe('Nome ou ID do responsável na equipe. Use listar_membros se houver dúvida.'),
       priority: z.enum(['low', 'medium', 'high', 'urgent']).optional(),
       due_date: z.string().optional().describe('Data de vencimento YYYY-MM-DD. Em recorrência, é a 1ª ocorrência (opcional — o sistema calcula se faltar).'),
       recorrencia: z.enum(['mensal', 'semanal', 'quinzenal']).optional().describe('Torna a atividade recorrente. Ela se repete sozinha (uma ocorrência aberta por vez).'),
       dia_do_mes: z.number().int().min(1).max(31).optional().describe('Dia do mês da recorrência mensal (ex.: 20). Só para recorrencia="mensal".'),
     },
   },
-  async ({ recorrencia, dia_do_mes, ...args }) => {
+  async ({ recorrencia, dia_do_mes, tipo_chave, novo_tipo, title, ...args }) => {
     try {
+      if ([tipo_chave, novo_tipo, title].filter(Boolean).length !== 1) {
+        throw new Error('Informe tipo_chave, novo_tipo ou um título compatível.')
+      }
+      if (dia_do_mes != null && recorrencia !== 'mensal') {
+        throw new Error('Informe dia_do_mes apenas para recorrência mensal.')
+      }
       const body = { ...args }
+      if (tipo_chave) body.task_type_key = tipo_chave
+      if (title) body.title = title
+      if (novo_tipo) {
+        const catalog = await api('GET', '/task-types')
+        if (!Array.isArray(catalog?.types) || !catalog.types.length) {
+          throw new Error('Catálogo indisponível. O tipo e a atividade não foram enviados.')
+        }
+        body.title = novo_tipo
+        body.allow_new_type = true
+      }
       if (recorrencia) body.recurrence_type = RECORRENCIA_MAP[recorrencia]
       if (dia_do_mes != null) body.recurring_day = dia_do_mes
       return ok(await api('POST', '/tasks', body))
