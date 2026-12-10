@@ -96,3 +96,7 @@ de revisão e assinatura humana.
 |---|---|---|
 | `SP3_TOKEN` | sim | — |
 | `SP3_URL` | não | `https://controle.sp3company.com` |
+
+Para um contrato de prestador, informe o PDF, o título, `signer_name` e `signer_email` em `enviar_contrato_clicksign`. Se o documento indicar o CPF ou a anuência em nome próprio, os campos opcionais são `signer_cpf` e `signer_also_consents`. O MCP mantém a mesma conexão autenticada ao Controle SP3 e o contrato fica em Assinaturas Eletrônicas.
+
+`cadastrar_colaborador_sem_carteira` salva o nome e o e-mail de um colaborador com zero clientes vinculados. O acesso de login pode ser entregue depois pelo fluxo de redefinição de senha.
