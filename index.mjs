@@ -55,7 +55,7 @@ async function apiForm(pathname, form) {
   try { data = JSON.parse(text) } catch { data = text }
   if (!res.ok) {
     const msg = (data && data.error) || `HTTP ${res.status}`
-    throw new Error(msg)
+    throw new Error(data?.contract_id ? `${msg} (contrato ${data.contract_id})` : msg)
   }
   return data
 }
@@ -276,38 +276,61 @@ server.registerTool('gerar_contrato',
 server.registerTool('enviar_contrato_clicksign',
   {
     title: 'Enviar contrato para Clicksign',
-    description: 'Envia um PDF local ao Sistema SP3, cria o registro de contrato, dispara o envelope Clicksign para o cliente, SP3 e testemunhas configuradas e retorna os IDs e o status. Exige token de sócio e não abre navegador.',
+    description: 'Envia um PDF local ao Sistema SP3, cria o registro de contrato, dispara o envelope Clicksign para um cliente ou prestador, SP3 e testemunhas configuradas e retorna os IDs e o status. Exige token de sócio e não abre navegador.',
     inputSchema: {
       pdf_path: z.string().min(1).optional().describe('Caminho absoluto do PDF local gerado para o contrato'),
       contract_id: z.string().uuid().optional().describe('ID de um contrato já criado como rascunho no SP3'),
       client_id: z.string().optional().describe('ID do cliente, obtido em listar_clientes'),
+      signer_name: z.string().min(1).max(160).optional().describe('Nome do prestador sem cadastro de cliente'),
+      signer_email: z.string().email().max(254).optional().describe('E-mail do prestador para assinatura'),
+      signer_cpf: z.string().regex(/^\d{11}$/).optional().describe('CPF do prestador com 11 dígitos, se informado no contrato'),
+      signer_also_consents: z.boolean().optional().describe('O prestador também assina como anuente em nome próprio'),
+      expected_fixed_signers: z.array(z.string().min(1).max(160)).max(10).optional().describe('Nomes da SP3 e testemunhas conforme o contrato, para conferir antes do envio'),
       title: z.string().min(1).max(180).optional().describe('Título do contrato'),
       description: z.string().max(500).optional().describe('Descrição opcional'),
       message: z.string().max(2000).optional().describe('Mensagem opcional enviada aos signatários'),
     },
   },
-  async ({ pdf_path, contract_id, client_id, title, description, message }) => {
+  async ({ pdf_path, contract_id, client_id, signer_name, signer_email, signer_cpf, signer_also_consents, expected_fixed_signers, title, description, message }) => {
     try {
+      const isProvider = Boolean(signer_name || signer_email || signer_cpf || signer_also_consents || expected_fixed_signers?.length)
       if (contract_id) {
+        if (pdf_path || client_id || isProvider) throw new Error('Informe apenas contract_id e a mensagem.')
         const form = new FormData()
         form.append('contract_id', contract_id)
         if (message) form.append('message', message)
         return ok(await apiForm('/contracts/upload-and-send', form))
       }
-      if (!pdf_path || !client_id || !title) throw new Error('Informe pdf_path, client_id e title, ou informe contract_id')
+      if (!pdf_path || !title || (client_id ? isProvider : !signer_name || !signer_email)) {
+        throw new Error('Informe PDF e título com client_id ou com nome e e-mail do prestador.')
+      }
       const buffer = await readFile(pdf_path)
       if (buffer.subarray(0, 5).toString('latin1') !== '%PDF-') {
         throw new Error('O arquivo informado não é um PDF válido')
       }
       const form = new FormData()
       form.append('file', new Blob([buffer], { type: 'application/pdf' }), path.basename(pdf_path))
-      form.append('client_id', client_id)
+      if (client_id) form.append('client_id', client_id)
+      if (signer_name) form.append('signer_name', signer_name)
+      if (signer_email) form.append('signer_email', signer_email)
+      if (signer_cpf) form.append('signer_cpf', signer_cpf)
+      if (signer_also_consents) form.append('signer_also_consents', 'true')
+      for (const name of expected_fixed_signers ?? []) form.append('expected_fixed_signer', name)
       form.append('title', title)
       if (description) form.append('description', description)
       if (message) form.append('message', message)
       return ok(await apiForm('/contracts/upload-and-send', form))
     } catch (e) { return fail(e) }
   }
+)
+
+server.registerTool('cadastrar_colaborador_sem_carteira',
+  {
+    title: 'Cadastrar colaborador sem carteira',
+    description: 'Cadastra um colaborador com carteira vazia. Não envia convite nem define uma senha utilizável. Exige token de sócio.',
+    inputSchema: { full_name: z.string().min(1).max(160), email: z.string().email().max(254) },
+  },
+  async (args) => { try { return ok(await api('POST', '/members', args)) } catch (e) { return fail(e) } }
 )
 
 server.registerTool('listar_membros',
